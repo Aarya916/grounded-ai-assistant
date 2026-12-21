@@ -1,0 +1,8 @@
+venv/
+.env
+__pycache__/
+*.pyc
+chroma_db/
+.pytest_cache/
+evaluation/evaluation_results.csv
+logs/token_usage.csv
