@@ -1,0 +1,8 @@
+{
+  "name": "Grounded AI Assistant",
+  "description": "A Retrieval-Augmented Generation (RAG) assistant that answers questions grounded in user-provided documents with guardrails, source attribution, evaluation metrics, and token usage tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
