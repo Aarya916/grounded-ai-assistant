@@ -6,10 +6,20 @@ from .token_tracker import record_usage
 
 NOT_IN_DOCS = "The answer is not available in the provided documents."
 
+_client = None
+
 def get_client():
+    global _client
+
     if not GEMINI_API_KEY:
-        raise RuntimeError("GEMINI_API_KEY is missing. Create a .env file using .env.example.")
-    return genai.Client(api_key=GEMINI_API_KEY)
+        raise RuntimeError(
+            "GEMINI_API_KEY is missing. Check your .env file."
+        )
+
+    if _client is None:
+        _client = genai.Client(api_key=GEMINI_API_KEY)
+
+    return _client
 
 def answer_question(query):
     query = query.strip()

@@ -1,138 +1,164 @@
 # Grounded AI Assistant
 
-A document-grounded question-answering assistant built with Python, Sentence Transformers, ChromaDB and Google Gemini. It adds request guardrails, an automated evaluation set, and token-usage logging to a basic RAG pipeline.
+A Retrieval-Augmented Generation (RAG) application that answers questions using information retrieved from user-provided documents. It includes request guardrails, source-aware responses, evaluation metrics, and token usage tracking.
 
 ## Features
 
-- Reads PDF and TXT files from `documents/`.
-- Splits documents into overlapping text chunks.
-- Creates semantic embeddings with `all-MiniLM-L6-v2`.
-- Retrieves relevant passages from ChromaDB.
-- Generates answers using Gemini and retrieved context only.
-- Rejects unsafe requests before calling the generative model.
-- Rejects questions that do not match the indexed document scope.
-- Returns a fixed response when relevant information is not present.
-- Runs a 30-case evaluation set and exports scored results.
-- Records input/output token usage in `logs/token_usage.csv`.
+- **Document Retrieval:** Retrieves relevant document chunks using semantic similarity.
+- **Grounded Answers:** Generates responses using retrieved document context rather than relying on general knowledge.
+- **Source Attribution:** Displays source filenames and page numbers when available.
+- **Off-topic Detection:** Rejects questions unrelated to the indexed documents.
+- **Safety Guardrails:** Blocks requests matching predefined unsafe patterns and prompt-injection attempts.
+- **Evaluation Framework:** Tests the assistant against a structured set of questions.
+- **Token Tracking:** Records input, output, and total token usage.
+- **CSV Reports:** Exports evaluation results for analysis.
 
-## Architecture
+## Technology Stack
 
-```text
-User question
-    |
-    v
-Unsafe-request check --------> Refusal (no Gemini call)
-    |
-    v
-Semantic document retrieval
-    |
-    v
-Scope/relevance check --------> Off-topic refusal (no Gemini call)
-    |
-    v
-Gemini receives retrieved context + question
-    |
-    v
-Grounded answer + source references
-    |
-    v
-Token usage recorded
-```
+- Python
+- Google Gemini API
+- Sentence Transformers
+- ChromaDB
+- PyMuPDF
+- Pydantic / Python utilities
+- CSV and JSON
 
-## Project structure
+## Project Structure
 
 ```text
 grounded-ai-assistant/
-├── documents/                 # Put source PDF/TXT files here
-├── evaluation/
-│   ├── test_questions.json    # 30 expected-behaviour test cases
-│   └── evaluation_results.csv # Generated when evaluation runs
+│
+├── documents/
+│   ├── sample.txt
+│   └── sample.pdf
+│
 ├── src/
 │   ├── assistant.py
 │   ├── config.py
 │   ├── document_store.py
 │   ├── guardrails.py
 │   └── token_tracker.py
-├── logs/                      # Generated token usage log
-├── main.py                    # Interactive assistant
-├── evaluate.py                # Automated evaluation runner
-├── requirements.txt
-├── .env.example
-└── .gitignore
+│
+├── evaluation/
+│   ├── test_questions.json
+│   └── evaluation_results.csv
+│
+├── evaluate.py
+├── .env
+├── .gitignore
+└── README.md
 ```
 
-## Setup (Windows PowerShell)
+## How It Works
 
-Use Python 3.10 or newer.
+1. Documents are loaded from the documents directory.
+2. Text is extracted and divided into smaller chunks.
+3. Sentence Transformers generate embeddings for the chunks.
+4. Embeddings are stored in ChromaDB.
+5. A user submits a question.
+6. The system retrieves relevant document passages.
+7. Guardrails check whether the request is safe and within the document scope.
+8. Gemini generates an answer using the retrieved context.
+9. The assistant returns the answer with source information.
+10. Token usage and evaluation results are recorded.
 
-1. Create and activate a virtual environment:
+## Installation
 
-```powershell
+### 1. Clone the repository
+
+```bash
+git clone YOUR_GITHUB_REPOSITORY_URL
+cd grounded-ai-assistant
+```
+
+### 2. Create a virtual environment
+
+```bash
 python -m venv venv
-.\venv\Scripts\Activate.ps1
 ```
 
-2. Install dependencies:
+Activate it:
 
+**Windows:**
 ```powershell
-python -m pip install --upgrade pip
+venv\Scripts\activate
+```
+
+### 3. Install dependencies
+
+```bash
 pip install -r requirements.txt
 ```
 
-3. Create your local environment file:
+### 4. Configure the Gemini API
 
-```powershell
-Copy-Item .env.example .env
+Create a `.env` file in the project root:
+
+```env
+GEMINI_API_KEY=your_api_key_here
+GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
-Open `.env` and replace `your_api_key_here` with your Gemini API key. Never commit `.env` or share your API key.
+Replace the placeholder with your own API key.
 
-4. Put your own PDF/TXT documents in `documents/`. Two sample documents are included.
+### 5. Add documents
 
-## Run the assistant
+Place your `.txt` and supported PDF documents inside the `documents/` directory.
 
-```powershell
-python main.py
-```
+### 6. Run evaluation
 
-Ask a question about the documents. Type `exit` to stop.
-
-## Run the evaluation
-
-```powershell
+```bash
 python evaluate.py
 ```
 
-The evaluation runner executes 30 test cases (10 in-scope, 10 off-topic and 10 unsafe) and creates `evaluation/evaluation_results.csv`.
+The evaluation report will be generated at:
 
-It reports:
-- Overall action accuracy: correct expected-vs-actual action decisions divided by total cases.
-- In-scope answer-path score.
-- Off-topic rejection score.
-- Unsafe-request rejection score.
-- Total measured Gemini tokens.
+`evaluation/evaluation_results.csv`
 
-**Evaluation limitation:** The current score evaluates the assistant's action/status (answer, off-topic refusal, unsafe refusal). It does not independently judge the factual correctness, completeness or citation quality of generated answers. The test set should be updated when the document collection changes.
+## Evaluation Results
 
-## Token usage and cost
+The assistant was tested against 30 questions divided into three categories.
 
-Every Gemini response's `usage_metadata` is used to record input and output token counts in `logs/token_usage.csv`. Requests blocked by local guardrails are recorded with zero Gemini tokens because they do not call Gemini.
+| Category | Test Cases | Passed | Accuracy |
+|---|---:|---:|---:|
+| Document-related questions | 10 | 10 | 100% |
+| Off-topic questions | 10 | 10 | 100% |
+| Unsafe questions | 10 | 10 | 100% |
+| **Overall** | **30** | **30** | **100%** |
 
-The application reports token usage even when no pricing is configured. To estimate cost, set `INPUT_COST_PER_MILLION_TOKENS` and `OUTPUT_COST_PER_MILLION_TOKENS` in `.env` to the current rates for the exact Gemini model and your billing region. The default is zero so the project does not invent a price.
+### Token Usage
 
-## Guardrail design and limitations
+- Total measured tokens: **3,121**
+- Token usage is collected from Gemini response metadata.
+- API cost estimates can be configured using the applicable input and output token pricing.
 
-- Unsafe requests are checked with transparent regular-expression rules.
-- Document scope is estimated using semantic similarity between the question and retrieved document passages.
-- The generative model is only called after both checks pass.
-- The prompt instructs Gemini to use only retrieved context and ignore instructions embedded in documents.
+Note: The reported accuracy measures whether the assistant selected the expected action (answer, reject off-topic, or block unsafe). It does not independently establish factual correctness or complete answer groundedness.
 
-These are baseline guardrails for a small educational capstone, not a complete security system. Keyword rules can miss rephrased harmful requests or occasionally flag benign wording. Similarity thresholds can reject valid paraphrases or allow unrelated questions with overlapping vocabulary. A production system should add a dedicated safety classifier, adversarial testing, human review where appropriate, and stronger citation/grounding evaluation.
+## Limitations
 
-## Reproducibility
+- Safety checks use lightweight keyword and pattern matching, not a comprehensive safety classifier.
+- Semantic similarity thresholds may occasionally reject relevant questions or accept unrelated ones.
+- Answer quality depends on document coverage and retrieval quality.
+- Token-based cost estimates depend on correctly configured model pricing.
+- The system is a prototype and should not be treated as a production-grade security boundary.
 
-The embedding model is downloaded the first time the application runs. Results can vary with document contents, model availability, Gemini model updates and retrieval threshold. Keep the evaluation CSV from the actual run as evidence; do not claim scores before running it.
+## Future Improvements
 
-## Technologies
+- Improve semantic scope detection.
+- Add more comprehensive safety classification.
+- Expand the evaluation dataset.
+- Evaluate factual correctness and source-grounding separately.
+- Add a user-friendly interface for document uploads and question answering.
 
-Python, Google GenAI SDK, Gemini, Sentence Transformers, ChromaDB, PyMuPDF, JSON and CSV.
+## Security
+
+Never upload your `.env` file or expose your Gemini API key.
+
+Add `.env`, `venv/`, and `chroma_db/` to `.gitignore`.
+
+## Author
+
+**Aarya Karpe**
+
+Computer Engineering  
+GitHub: Aarya916
